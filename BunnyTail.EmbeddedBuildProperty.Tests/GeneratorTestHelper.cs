@@ -1,10 +1,12 @@
 namespace BunnyTail.EmbeddedBuildProperty.Tests;
 
 using System.Collections.Generic;
+using System.Text;
 
 using BunnyTail.EmbeddedBuildProperty.Generator;
 
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 
 using SourceGenerateHelper.Testing;
 
@@ -30,7 +32,7 @@ internal static class GeneratorTestHelper
 
         if (values is not null)
         {
-            runner.WithGlobalOption("build_property._EmbeddedPropertyValues", values);
+            runner.WithGlobalOption("build_property._EmbeddedPropertyValues", Convert.ToBase64String(Encoding.UTF8.GetBytes(values)));
         }
 
         return runner;
@@ -48,6 +50,18 @@ internal static class GeneratorTestHelper
     public static IReadOnlyList<string> GetProblemIds(string? values) =>
         [.. CreateRunner(values).GetProblems(EmptySource).Select(static x => x.Id)];
 
-    public static GeneratorTestResult Run(string? values, string source) =>
-        CreateRunner(values).Run(source);
+    public static GeneratorTestResult Run(string? values, string source, string? className = null, string? rootNamespace = null) =>
+        CreateRunner(values, className, rootNamespace).Run(source);
+
+    public static GeneratorTestResult RunWithCSharp7(string? values, string? rootNamespace) =>
+        CreateRunner(values, rootNamespace: rootNamespace)
+            .WithLanguageVersion(LanguageVersion.CSharp7_3)
+            .WithNullableContext(NullableContextOptions.Disable)
+            .Run(EmptySource);
+
+    public static GeneratorTestResult RunWithTracking(string? values) =>
+        CreateRunner(values).WithTracking().Run(EmptySource);
+
+    public static object? GetConstValue(GeneratorTestResult result, string name) =>
+        result.OutputCompilation.GetTypeByMetadataName("EmbeddedProperty")!.GetMembers(name).OfType<IFieldSymbol>().Single().ConstantValue;
 }

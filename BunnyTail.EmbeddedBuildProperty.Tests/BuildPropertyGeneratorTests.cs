@@ -61,6 +61,44 @@ public class BuildPropertyGeneratorTests
         Assert.Equal(Accessibility.Public, result.OutputCompilation.GetTypeByMetadataName("EmbeddedProperty")!.DeclaredAccessibility);
     }
 
+    [Theory]
+    [InlineData(null, "EmbeddedProperty")]
+    [InlineData("My.App", "My.App.EmbeddedProperty")]
+    public void GeneratedCodeCompilesWithCSharp7(string? rootNamespace, string typeName)
+    {
+        const string values =
+            "String=string:a\u2028b,Bool=bool:true,Char=char:',Byte=byte:1,SByte=sbyte:-1,Int16=short:-1,UInt16=ushort:1," +
+            "Int32=int:-1,UInt32=uint:1,Int64=long:-1,UInt64=ulong:1,Single=float:1.5,Double=double:1.5,Decimal=decimal:1.5";
+
+        var result = GeneratorTestHelper.RunWithCSharp7(values, rootNamespace);
+
+        Assert.Empty(result.Problems);
+        Assert.Equal(14, result.OutputCompilation.GetTypeByMetadataName(typeName)!.GetMembers().OfType<IFieldSymbol>().Count());
+    }
+
+    [Theory]
+    [InlineData("My.event.App", null, "My.event.App.EmbeddedProperty")]
+    [InlineData(null, "class", "class")]
+    [InlineData(null, "record", "record")]
+    public void KeywordCanBeUsedAsNamespaceOrClassName(string? rootNamespace, string? className, string typeName)
+    {
+        var result = GeneratorTestHelper.Run("Value1=string:abc", "// no user code", className, rootNamespace);
+
+        Assert.Empty(result.Problems);
+        Assert.NotNull(result.OutputCompilation.GetTypeByMetadataName(typeName));
+    }
+
+    [Theory]
+    [InlineData("class")]
+    [InlineData("string")]
+    public void KeywordCanBeUsedAsConstName(string name)
+    {
+        var result = GeneratorTestHelper.Run(name + "=string:abc", "// no user code");
+
+        Assert.Empty(result.Problems);
+        Assert.Equal("abc", GeneratorTestHelper.GetConstValue(result, name));
+    }
+
     [Fact]
     public void ValidDefinitionEmitsNoDiagnostic()
     {
@@ -81,18 +119,167 @@ public class BuildPropertyGeneratorTests
         Assert.Empty(diagnostics);
     }
 
+    [Theory]
+    [InlineData("1Invalid.Namespace", null, "BTBP0001")]
+    [InlineData(null, "1Invalid", "BTBP0002")]
+    public void InvalidNamespaceOrClassNameGeneratesNothing(string? rootNamespace, string? className, string id)
+    {
+        var result = GeneratorTestHelper.Run("Value1=string:abc", "// no user code", className, rootNamespace);
+
+        Assert.Equal(id, Assert.Single(result.Problems).Id);
+        Assert.Empty(result.GeneratedSources);
+    }
+
+    [Fact]
+    public void MistakeInNextLineIsReported()
+    {
+        var result = GeneratorTestHelper.Run("\r\n  Out=string:C:\\work\\,\r\n  Flavor string:Dev,\r\n  Last=string:z\r\n", "// no user code");
+
+        Assert.Equal("BTBP0101", Assert.Single(result.Problems).Id);
+        Assert.Equal("C:\\work\\", GeneratorTestHelper.GetConstValue(result, "Out"));
+        Assert.Equal("z", GeneratorTestHelper.GetConstValue(result, "Last"));
+    }
+
+    [Fact]
+    public void UnsupportedTypeInNextEntryIsReported()
+    {
+        var result = GeneratorTestHelper.Run("Out=string:C:\\work\\,Day=DateTime:x,Last=string:z", "// no user code");
+
+        Assert.Equal("BTBP0104", Assert.Single(result.Problems).Id);
+        Assert.Equal("C:\\work\\", GeneratorTestHelper.GetConstValue(result, "Out"));
+        Assert.Equal("z", GeneratorTestHelper.GetConstValue(result, "Last"));
+    }
+
+    [Fact]
+    public void CompilationIsNotUsed()
+    {
+        var result = GeneratorTestHelper.RunWithTracking("Value1=int:1,Value2=int:x");
+        var steps = Assert.Single(result.DriverResult.Results).TrackedSteps;
+
+        Assert.Single(result.GeneratorDiagnostics, static x => x.Id == "BTBP0106");
+        Assert.Contains(WellKnownGeneratorInputs.AnalyzerConfigOptions, steps.Keys);
+        Assert.DoesNotContain(WellKnownGeneratorInputs.Compilation, steps.Keys);
+    }
+
+    //-----------------------------------------------------------------------
+    // Separator
+    //-----------------------------------------------------------------------
+
+    [Theory]
+    [InlineData("Out=string:C:\\work\\,Flavor=string:Dev")]
+    [InlineData("Out=string:C:\\work\\, Flavor = string : Dev")]
+    [InlineData("\r\n  Out=string:C:\\work\\,\r\n  Flavor=string:Dev\r\n")]
+    [InlineData("\n  Out=string:C:\\work\\, \t\u3000\n  Flavor=string:Dev\n")]
+    [InlineData("\n  Flavor=string:Dev,\n  Out=string:C:\\work\\,\n")]
+    public void ValueEndingWithBackslashDoesNotJoinNextEntry(string values)
+    {
+        var result = GeneratorTestHelper.Run(values, "// no user code");
+
+        Assert.Empty(result.Problems);
+        Assert.Equal("C:\\work\\", GeneratorTestHelper.GetConstValue(result, "Out"));
+        Assert.Equal("Dev", GeneratorTestHelper.GetConstValue(result, "Flavor"));
+    }
+
+    [Theory]
+    [InlineData("Company=string:Foo, Inc.,Flavor=string:Dev")]
+    [InlineData("Flavor=string:Dev,Company=string:Foo, Inc.")]
+    [InlineData("\r\n  Company=string:Foo, Inc.,\r\n  Flavor=string:Dev\r\n")]
+    [InlineData("\r\n  Flavor=string:Dev,\r\n  Company=string:Foo, Inc.\r\n")]
+    public void CommaInValueIsKept(string values)
+    {
+        var result = GeneratorTestHelper.Run(values, "// no user code");
+
+        Assert.Empty(result.Problems);
+        Assert.Equal("Foo, Inc.", GeneratorTestHelper.GetConstValue(result, "Company"));
+        Assert.Equal("Dev", GeneratorTestHelper.GetConstValue(result, "Flavor"));
+    }
+
+    [Theory]
+    [InlineData("a,b")]
+    [InlineData("a,b=c")]
+    [InlineData("a,b=:c")]
+    [InlineData("a,b=c,d:e")]
+    [InlineData("a,=b:c")]
+    [InlineData("a\\,b")]
+    [InlineData("Dec 23, 10:30:00")]
+    public void CommaNotFollowedByEntryIsKept(string value)
+    {
+        var result = GeneratorTestHelper.Run("Value=string:" + value + ",Last=string:z", "// no user code");
+
+        Assert.Empty(result.Problems);
+        Assert.Equal(value, GeneratorTestHelper.GetConstValue(result, "Value"));
+        Assert.Equal("z", GeneratorTestHelper.GetConstValue(result, "Last"));
+    }
+
+    [Theory]
+    [InlineData("Comma=char:,,Flavor=string:Dev")]
+    [InlineData("\r\n  Comma=char:,,\r\n  Flavor=string:Dev\r\n")]
+    [InlineData("\r\n  Flavor=string:Dev,\r\n  Comma=char:,,\r\n")]
+    public void CommaBeforeSeparatorIsKept(string values)
+    {
+        var result = GeneratorTestHelper.Run(values, "// no user code");
+
+        Assert.Empty(result.Problems);
+        Assert.Equal(',', GeneratorTestHelper.GetConstValue(result, "Comma"));
+        Assert.Equal("Dev", GeneratorTestHelper.GetConstValue(result, "Flavor"));
+    }
+
+    [Theory]
+    [InlineData("\r\n  Text=string:one\r\n    two,\r\n  Flavor=string:Dev\r\n", "onetwo")]
+    [InlineData("\n  Text=string:one\n    two,\n  Flavor=string:Dev\n", "onetwo")]
+    [InlineData("Text=string:one, two\r\n  three=four:five,Flavor=string:Dev", "one, twothree=four:five")]
+    public void LineBreakInValueIsRemoved(string values, string expected)
+    {
+        var result = GeneratorTestHelper.Run(values, "// no user code");
+
+        Assert.Empty(result.Problems);
+        Assert.Equal(expected, GeneratorTestHelper.GetConstValue(result, "Text"));
+        Assert.Equal("Dev", GeneratorTestHelper.GetConstValue(result, "Flavor"));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("\r\n  ")]
+    public void BlankValuesGenerateNothing(string? values)
+    {
+        var result = GeneratorTestHelper.Run(values, "// no user code");
+
+        Assert.Empty(result.Problems);
+        Assert.Empty(result.GeneratedSources);
+    }
+
     //-----------------------------------------------------------------------
     // Values
     //-----------------------------------------------------------------------
 
-    [Fact]
-    public void EscapedCharactersAreRestored()
+    [Theory]
+    [InlineData("a#b;c%25d")]
+    [InlineData("say \"hi\"")]
+    [InlineData("it's")]
+    [InlineData("C:\\dir\\file")]
+    [InlineData("\\\\server\\share\\")]
+    [InlineData("a\u2028b\u0085c")]
+    public void StringValueIsKept(string value)
     {
-        var generated = GeneratorTestHelper.GetGeneratedSource("Hash=string:a%23b,Semi=string:c%3Bd,Percent=string:e%25f");
+        var result = GeneratorTestHelper.Run("Value=string:" + value, "// no user code");
 
-        Assert.Contains("Hash = @\"a#b\";", generated, StringComparison.Ordinal);
-        Assert.Contains("Semi = @\"c;d\";", generated, StringComparison.Ordinal);
-        Assert.Contains("Percent = @\"e%f\";", generated, StringComparison.Ordinal);
+        Assert.Empty(result.Problems);
+        Assert.Equal(value, GeneratorTestHelper.GetConstValue(result, "Value"));
+    }
+
+    [Theory]
+    [InlineData('a')]
+    [InlineData('\'')]
+    [InlineData('"')]
+    [InlineData('\\')]
+    [InlineData('あ')]
+    public void CharValueIsKept(char value)
+    {
+        var result = GeneratorTestHelper.Run("Value=char:" + value, "// no user code");
+
+        Assert.Empty(result.Problems);
+        Assert.Equal(value, GeneratorTestHelper.GetConstValue(result, "Value"));
     }
 
     [Theory]

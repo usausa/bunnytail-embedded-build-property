@@ -31,9 +31,4 @@
 
   <Import Project="..\BunnyTail.EmbeddedBuildProperty.targets" />
 
-  <ItemGroup>
-    <PackageReference Include="SourceGenerateHelper" Version="2.0.0" GeneratePathProperty="true" PrivateAssets="all" />
-    <Analyzer Include="$(PKGSourceGenerateHelper)\lib\netstandard2.0\SourceGenerateHelper.dll" />
-  </ItemGroup>
-
 </Project>
