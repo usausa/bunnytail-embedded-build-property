@@ -90,7 +90,7 @@ public sealed class BuildPropertyGenerator : IIncrementalGenerator
         var diagnostics = new List<DiagnosticInfo>();
 
         var first = true;
-        while (TryReadSegment(ref span, out var segment))
+        while (TryReadSegment(diagnostics, ref span, out var segment))
         {
             context.CancellationToken.ThrowIfCancellationRequested();
 
@@ -174,7 +174,7 @@ public sealed class BuildPropertyGenerator : IIncrementalGenerator
     // Parser
     // ------------------------------------------------------------
 
-    private static bool TryReadSegment(ref ReadOnlySpan<char> source, out string segment)
+    private static bool TryReadSegment(List<DiagnosticInfo> diagnostics, ref ReadOnlySpan<char> source, out string segment)
     {
         if (source.IsEmpty)
         {
@@ -190,6 +190,11 @@ public sealed class BuildPropertyGenerator : IIncrementalGenerator
             if (c is '\r' or '\n')
             {
                 i = source.Length - source.Slice(i).TrimStart().Length;
+                if (TryReadEntryName(source.Slice(i), out var name))
+                {
+                    diagnostics.Add(new DiagnosticInfo(Diagnostics.EntrySeparatorNotFound, null, name));
+                }
+
                 continue;
             }
 
@@ -205,6 +210,27 @@ public sealed class BuildPropertyGenerator : IIncrementalGenerator
 
         source = source.Slice(i).TrimStart();
         segment = sb.ToString();
+        return true;
+    }
+
+    private static bool TryReadEntryName(ReadOnlySpan<char> source, out string name)
+    {
+        name = string.Empty;
+
+        var nameEnd = source.IndexOfAny(EntryDelimiters.AsSpan());
+        if ((nameEnd <= 0) || (source[nameEnd] != '='))
+        {
+            return false;
+        }
+
+        var type = source.Slice(nameEnd + 1);
+        var typeEnd = type.IndexOfAny(EntryDelimiters.AsSpan());
+        if ((typeEnd <= 0) || (type[typeEnd] != ':') || !IsSupportedType(type.Slice(0, typeEnd).Trim().ToString()))
+        {
+            return false;
+        }
+
+        name = source.Slice(0, nameEnd).Trim().ToString();
         return true;
     }
 

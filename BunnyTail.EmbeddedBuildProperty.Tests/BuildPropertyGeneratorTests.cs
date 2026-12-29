@@ -228,6 +228,9 @@ public class BuildPropertyGeneratorTests
     [InlineData("\r\n  Text=string:one\r\n    two,\r\n  Flavor=string:Dev\r\n", "onetwo")]
     [InlineData("\n  Text=string:one\n    two,\n  Flavor=string:Dev\n", "onetwo")]
     [InlineData("Text=string:one, two\r\n  three=four:five,Flavor=string:Dev", "one, twothree=four:five")]
+    [InlineData("Text=string:one\n  =int:two,\n  Flavor=string:Dev", "one=int:two")]
+    [InlineData("Text=string:one\n  two=int,\n  Flavor=string:Dev", "onetwo=int")]
+    [InlineData("Text=string:one\n  two,int:three,\n  Flavor=string:Dev", "onetwo,int:three")]
     public void LineBreakInValueIsRemoved(string values, string expected)
     {
         var result = GeneratorTestHelper.Run(values, "// no user code");
@@ -283,6 +286,15 @@ public class BuildPropertyGeneratorTests
     }
 
     [Theory]
+    [InlineData("Value=sbyte:-128", "-128")]
+    [InlineData("Value=short:-32768", "-32768")]
+    [InlineData("Value=int:-2147483648", "-2147483648")]
+    [InlineData("Value=long:-9223372036854775808", "-9223372036854775808L")]
+    [InlineData("Value=long:1", "1L")]
+    [InlineData("Value=uint:0", "0u")]
+    [InlineData("Value=uint:4294967295", "4294967295u")]
+    [InlineData("Value=ulong:0", "0UL")]
+    [InlineData("Value=ulong:18446744073709551615", "18446744073709551615UL")]
     [InlineData("Value=float:5.", "5f")]
     [InlineData("Value=double:5.", "5d")]
     [InlineData("Value=double:1e3", "1000d")]

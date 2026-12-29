@@ -1,5 +1,6 @@
 namespace BunnyTail.EmbeddedBuildProperty.Tests;
 
+using System.Globalization;
 using System.Reflection;
 
 using BunnyTail.EmbeddedBuildProperty.Generator;
@@ -86,6 +87,19 @@ public sealed class DiagnosticTests
         var diagnostics = GeneratorTestHelper.GetDiagnostics("Value1=string:abc,Value1=string:xyz");
 
         Assert.Contains(diagnostics, static x => x.Id == "BTBP0107");
+    }
+
+    [Theory]
+    [InlineData("\r\n  Value1=string:abc\r\n  Value2=string:xyz\r\n")]
+    [InlineData("\n  Value1=string:abc\n\n  Value2 = string : xyz,\n  Value3=int:1\n")]
+    [InlineData("\n  Value1=string:\n  Value2=int:1\n")]
+    public void Btbp0108EntrySeparatorMissingEmitsDiagnostic(string values)
+    {
+        var diagnostics = GeneratorTestHelper.GetDiagnostics(values);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("BTBP0108", diagnostic.Id);
+        Assert.Contains("name=[Value2]", diagnostic.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
     }
 
     // ------------------------------------------------------------

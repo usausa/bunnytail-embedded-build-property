@@ -83,4 +83,12 @@ internal static class Diagnostics
         category: "Usage",
         defaultSeverity: DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
+
+    public static DiagnosticDescriptor EntrySeparatorNotFound { get; } = new(
+        id: "BTBP0108",
+        title: "Entry separator not found",
+        messageFormat: "Entry separator ',' is not found at the end of the line before the entry. name=[{0}]",
+        category: "Usage",
+        defaultSeverity: DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
 }

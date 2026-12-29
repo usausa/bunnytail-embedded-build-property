@@ -18,3 +18,4 @@
 | BTBP0105 | ⚠️ Warning | Value of a non-string const is empty | Give the entry a value, or declare it as a string |
 | BTBP0106 | ⚠️ Warning | Value cannot be converted to the declared type | Fix the value so that it parses as the declared type |
 | BTBP0107 | ⚠️ Warning | Const name appears more than once | Remove the duplicate entry |
+| BTBP0108 | ⚠️ Warning | Line before the entry does not end with `,`, so the entry is joined to the value of the previous one | Add `,` to the end of the previous line |

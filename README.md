@@ -26,6 +26,10 @@ Generate consts class to get build options.
   </PropertyGroup>
 ```
 
+- Write one entry `Name=Type:Value` per line, and end each line with `,` except the last
+- The types are `string`, `bool`, `char`, integer types, `float`, `double` and `decimal`
+- The values are written to the assembly as plain text. Do not use them for values that must be kept secret
+
 ### Source
 
 ```cs
