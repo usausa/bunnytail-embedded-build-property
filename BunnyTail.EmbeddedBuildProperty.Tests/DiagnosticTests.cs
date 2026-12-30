@@ -33,73 +33,73 @@ public sealed class DiagnosticTests
     // Entry (01xx)
     // ------------------------------------------------------------
 
-    [Fact]
-    public void Btbp0101NameSeparatorMissingEmitsDiagnostic()
+    [Theory]
+    [InlineData("\r\n  Value1=string:abc\r\n  Value2=string:xyz\r\n")]
+    [InlineData("\n  Value1=string:abc\n\n  Value2 = string : xyz,\n  Value3=int:1\n")]
+    [InlineData("\n  Value1=string:\n  Value2=int:1\n")]
+    public void Btbp0101EntrySeparatorMissingEmitsDiagnostic(string values)
     {
-        var diagnostics = GeneratorTestHelper.GetDiagnostics("NoSeparator");
+        var diagnostics = GeneratorTestHelper.GetDiagnostics(values);
 
-        Assert.Contains(diagnostics, static x => x.Id == "BTBP0101");
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("BTBP0101", diagnostic.Id);
+        Assert.Contains("name=[Value2]", diagnostic.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Btbp0102TypeSeparatorMissingEmitsDiagnostic()
+    public void Btbp0102NameSeparatorMissingEmitsDiagnostic()
     {
-        var diagnostics = GeneratorTestHelper.GetDiagnostics("Value1=abc");
+        var diagnostics = GeneratorTestHelper.GetDiagnostics("NoSeparator");
 
         Assert.Contains(diagnostics, static x => x.Id == "BTBP0102");
     }
 
     [Fact]
-    public void Btbp0103InvalidConstNameEmitsDiagnostic()
+    public void Btbp0103TypeSeparatorMissingEmitsDiagnostic()
     {
-        var diagnostics = GeneratorTestHelper.GetDiagnostics("1Value=string:abc");
+        var diagnostics = GeneratorTestHelper.GetDiagnostics("Value1=abc");
 
         Assert.Contains(diagnostics, static x => x.Id == "BTBP0103");
     }
 
     [Fact]
-    public void Btbp0104UnsupportedTypeEmitsDiagnostic()
+    public void Btbp0104InvalidConstNameEmitsDiagnostic()
     {
-        var diagnostics = GeneratorTestHelper.GetDiagnostics("Value1=DateTime:2026-01-01");
+        var diagnostics = GeneratorTestHelper.GetDiagnostics("1Value=string:abc");
 
         Assert.Contains(diagnostics, static x => x.Id == "BTBP0104");
     }
 
     [Fact]
-    public void Btbp0105EmptyValueEmitsDiagnostic()
+    public void Btbp0105UnsupportedTypeEmitsDiagnostic()
     {
-        var diagnostics = GeneratorTestHelper.GetDiagnostics("Value1=int:");
+        var diagnostics = GeneratorTestHelper.GetDiagnostics("Value1=DateTime:2026-01-01");
 
         Assert.Contains(diagnostics, static x => x.Id == "BTBP0105");
     }
 
     [Fact]
-    public void Btbp0106InvalidValueEmitsDiagnostic()
+    public void Btbp0106EmptyValueEmitsDiagnostic()
     {
-        var diagnostics = GeneratorTestHelper.GetDiagnostics("Value1=int:notanumber");
+        var diagnostics = GeneratorTestHelper.GetDiagnostics("Value1=int:");
 
         Assert.Contains(diagnostics, static x => x.Id == "BTBP0106");
     }
 
     [Fact]
-    public void Btbp0107DuplicateNameEmitsDiagnostic()
+    public void Btbp0107InvalidValueEmitsDiagnostic()
     {
-        var diagnostics = GeneratorTestHelper.GetDiagnostics("Value1=string:abc,Value1=string:xyz");
+        var diagnostics = GeneratorTestHelper.GetDiagnostics("Value1=int:notanumber");
 
         Assert.Contains(diagnostics, static x => x.Id == "BTBP0107");
     }
 
-    [Theory]
-    [InlineData("\r\n  Value1=string:abc\r\n  Value2=string:xyz\r\n")]
-    [InlineData("\n  Value1=string:abc\n\n  Value2 = string : xyz,\n  Value3=int:1\n")]
-    [InlineData("\n  Value1=string:\n  Value2=int:1\n")]
-    public void Btbp0108EntrySeparatorMissingEmitsDiagnostic(string values)
+    [Fact]
+    public void Btbp0108DuplicateNameEmitsDiagnostic()
     {
-        var diagnostics = GeneratorTestHelper.GetDiagnostics(values);
+        var diagnostics = GeneratorTestHelper.GetDiagnostics("Value1=string:abc,Value1=string:xyz");
 
-        var diagnostic = Assert.Single(diagnostics);
-        Assert.Equal("BTBP0108", diagnostic.Id);
-        Assert.Contains("name=[Value2]", diagnostic.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        Assert.Contains(diagnostics, static x => x.Id == "BTBP0108");
     }
 
     // ------------------------------------------------------------
@@ -111,7 +111,7 @@ public sealed class DiagnosticTests
     {
         var diagnostics = GeneratorTestHelper.GetDiagnostics("Value1=int:notanumber,Value1=int:notanumber");
 
-        Assert.Single(diagnostics, static x => x.Id == "BTBP0106");
+        Assert.Single(diagnostics, static x => x.Id == "BTBP0107");
     }
 
     [Fact]

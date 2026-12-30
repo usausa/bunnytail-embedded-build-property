@@ -135,7 +135,7 @@ public class BuildPropertyGeneratorTests
     {
         var result = GeneratorTestHelper.Run("\r\n  Out=string:C:\\work\\,\r\n  Flavor string:Dev,\r\n  Last=string:z\r\n", "// no user code");
 
-        Assert.Equal("BTBP0101", Assert.Single(result.Problems).Id);
+        Assert.Equal("BTBP0102", Assert.Single(result.Problems).Id);
         Assert.Equal("C:\\work\\", GeneratorTestHelper.GetConstValue(result, "Out"));
         Assert.Equal("z", GeneratorTestHelper.GetConstValue(result, "Last"));
     }
@@ -145,7 +145,7 @@ public class BuildPropertyGeneratorTests
     {
         var result = GeneratorTestHelper.Run("Out=string:C:\\work\\,Day=DateTime:x,Last=string:z", "// no user code");
 
-        Assert.Equal("BTBP0104", Assert.Single(result.Problems).Id);
+        Assert.Equal("BTBP0105", Assert.Single(result.Problems).Id);
         Assert.Equal("C:\\work\\", GeneratorTestHelper.GetConstValue(result, "Out"));
         Assert.Equal("z", GeneratorTestHelper.GetConstValue(result, "Last"));
     }
@@ -156,7 +156,7 @@ public class BuildPropertyGeneratorTests
         var result = GeneratorTestHelper.RunWithTracking("Value1=int:1,Value2=int:x");
         var steps = Assert.Single(result.DriverResult.Results).TrackedSteps;
 
-        Assert.Single(result.GeneratorDiagnostics, static x => x.Id == "BTBP0106");
+        Assert.Single(result.GeneratorDiagnostics, static x => x.Id == "BTBP0107");
         Assert.Contains(WellKnownGeneratorInputs.AnalyzerConfigOptions, steps.Keys);
         Assert.DoesNotContain(WellKnownGeneratorInputs.Compilation, steps.Keys);
     }
